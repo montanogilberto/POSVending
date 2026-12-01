@@ -10,6 +10,7 @@ import { useLedgerAdjustments } from '../hooks/useLedgerAdjustments';
 import { fetchMonthData } from './MonthlySummaryApi';
 import { summarizeMonth } from './monthlySummaryTotals';
 import type { MonthData } from './MonthlySummaryTypes';
+import { useCarryOver } from './useCarryOver';
 import { useMonthClose } from './useMonthClose';
 
 export const useMonthlySummary = () => {
@@ -84,6 +85,7 @@ export const useMonthlySummary = () => {
   const failed = !data && failedKey === key;
   // Only declare against a final profit (ledger read, adjustments included).
   const monthClose = useMonthClose(period, adjustments ? profit : null, refreshToken, showToast);
+  const carryOver = useCarryOver(period, refreshToken);
 
   return {
     period,
@@ -97,6 +99,7 @@ export const useMonthlySummary = () => {
     loading: !data && !failed,
     refresh,
     monthClose,
+    carryOver,
     toastProps,
   };
 };

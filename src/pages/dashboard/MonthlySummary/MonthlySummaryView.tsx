@@ -12,6 +12,7 @@ import PaymentBreakdown from '../components/PaymentBreakdown';
 import ProfitBreakdown from '../components/ProfitBreakdown';
 import SummaryGrid from '../components/SummaryGrid';
 import { useMonthlySummary } from './MonthlySummaryLogic';
+import CarryOverCard from './components/CarryOverCard';
 import MonthCloseCard from './components/MonthCloseCard';
 
 /**
@@ -47,6 +48,7 @@ const MonthlySummaryView: React.FC = () => {
 
           {vm.summary && vm.profit && (
             <>
+              <CarryOverCard vm={vm.carryOver} />
               <SummaryGrid
                 title="RESUMEN DEL MES"
                 ingresos={vm.summary.ingresos}
