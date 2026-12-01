@@ -1002,3 +1002,12 @@
   gap: 8px;
   margin-top: 10px;
 }
+
+/* DISPONIBLE PROVENIENTE DEL MES ANTERIOR (/monthly-summary) */
+.carry-over-amount {
+  margin: 4px 0 6px;
+  color: #111827;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}

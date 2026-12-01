@@ -50,11 +50,12 @@ async function callMonthClosesApi(action: string, fields: object, signal?: Abort
     body: JSON.stringify({ monthCloses: [{ action, ...fields }] }),
     signal,
   });
-  if (!res.ok) throw new Error(await res.text());
-  const data = await res.json();
-  // The SP reports business-rule failures as { error } with HTTP 200.
-  const error = data?.error ?? data?.monthCloses?.[0]?.error;
-  if (error) throw new Error(String(error));
+  const data = await res.json().catch(() => null);
+  // Rule failures: 4xx with { error } (SP) or { detail } (FastAPI guard), Spanish text.
+  if (!res.ok) {
+    const message = data?.error ?? (typeof data?.detail === 'string' ? data.detail : null);
+    throw new Error(res.status === 403 && !data?.error ? 'No tienes permiso para esta acción.' : message ?? `Error ${res.status}`);
+  }
   return data;
 }
 
