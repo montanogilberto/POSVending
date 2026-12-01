@@ -12,6 +12,7 @@ import PaymentBreakdown from '../components/PaymentBreakdown';
 import ProfitBreakdown from '../components/ProfitBreakdown';
 import SummaryGrid from '../components/SummaryGrid';
 import { useMonthlySummary } from './MonthlySummaryLogic';
+import MonthCloseCard from './components/MonthCloseCard';
 
 /**
  * RESUMEN card as on Dashboard.tsx plus COBROS (income) and PAGOS (expenses) by
@@ -55,6 +56,7 @@ const MonthlySummaryView: React.FC = () => {
                 month={vm.monthKey}
               />
               <ProfitBreakdown profit={vm.profit} loading={vm.profitLoading} ledgerFailed={vm.adjustmentsFailed} />
+              <MonthCloseCard vm={vm.monthClose} />
               <PaymentBreakdown breakdown={vm.summary.cobros} />
               <PaymentBreakdown title="PAGOS" breakdown={vm.summary.pagos} emptyText="No hay egresos este mes." />
             </>
