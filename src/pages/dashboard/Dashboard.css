@@ -971,3 +971,34 @@
   gap: 8px;
   color: #6B7280;
 }
+
+/* CIERRE DE MES (/monthly-summary) */
+.month-close-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.month-close-question {
+  margin: 12px 0 6px;
+  color: #111827;
+  font-weight: 600;
+}
+
+.month-close-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.month-close-input {
+  margin-top: 4px;
+}
+
+.month-close-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}

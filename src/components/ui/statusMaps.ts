@@ -53,6 +53,13 @@ export const LOAN_PAYMENT_STATUS: Record<string, StatusMeta> = {
   cancelled:            { label: 'Cancelado',     color: 'medium'   },
 };
 
+/** Cierre de mes (monthCloses.status). */
+export const MONTH_CLOSE_STATUS: Record<string, StatusMeta> = {
+  pending_approval: { label: 'Pendiente de aprobación', color: 'warning' },
+  approved:         { label: 'Aprobado',                color: 'success' },
+  rejected:         { label: 'Rechazado',               color: 'danger'  },
+};
+
 /** Propuestas P2P (labels; los colores viven en P2PLendingPage.css .p2p-status-*). */
 export const PROPOSAL_STATUS: Record<string, { label: string }> = {
   pending:   { label: 'Pendiente' },
