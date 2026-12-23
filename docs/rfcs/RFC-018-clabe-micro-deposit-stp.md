@@ -1,9 +1,9 @@
 # RFC-018 — Verificación real de CLABE por micro-depósito SPEI (STP)
 
-> Estado: **PROPUESTO**
+> Estado: **APROBADO** §1–12 (2026-12-08, en espera del contrato STP) · §13 modo interino: **APROBADO** (2026-12-08), implementado en `development`
 > Fecha: 2026-11-20 · Autor: GMO
 > Alcance: app GMO Prestamos (`smartloans/`), `smartloans_backend` (`modules/bankAccounts.py`, `modules/stpProvider.py`, SQL nuevo).
-> Completa el eslabón "micro-depósito" de D11 (RFC-001 §6) que RFC-017 hace obligatorio para que una CLABE sea `PRIMARY`. Agrega **D21**.
+> Completa el eslabón "micro-depósito" de D11 (RFC-001 §6) que RFC-017 hace obligatorio para que una CLABE sea `PRIMARY`. Agrega **D21** y, en §13, **D22**.
 
 ## 1. Contexto (código al 2026-11-20)
 - `POST /bank-account/link` valida dígito de control + banco ABM y guarda un código aleatorio de 1–99 centavos en `bankAccounts.verificationCents`. **No envía ningún depósito**: en el lugar del envío sólo hay un comentario.
@@ -132,3 +132,82 @@ Quitar `STP_EMPRESA`/`STP_PRIVATE_KEY` del entorno: `is_mock()` vuelve a ser ver
 2. ¿Se exige KYC (RFC-015) completo antes del depósito, o sólo INE validada?
 3. ¿El concepto del SPEI dice "GMO PRESTAMOS VERIFICACION" o algo más corto? (Algunos bancos truncan a 40 caracteres.)
 4. ¿Soporte puede desbloquear un `LOCKED` desde el panel, o sólo con reenvío?
+
+## 13. Modo interino sin STP — coincidencia de titular (D22)
+
+> Agregado el 2026-12-08 para la publicación en App Store y Google Play. Rige mientras no haya llaves STP en producción y se apaga solo cuando las haya (§13.7).
+
+### 13.1 Problema
+En producción no hay `STP_EMPRESA`/`STP_PRIVATE_KEY`, así que `is_mock()` es verdadero y el backend devuelve `mockVerificationCents`. La app muestra «Modo prueba: no se envió dinero real. Usa N centavos». Con eso, cualquier usuario marca como verificada cualquier CLABE. Ocultar el código no basta: RFC-017 exige `isVerified = 1` para que una CLABE sea `PRIMARY` y se pueda congelar en el préstamo (D19). Sin código, nadie podría recibir dinero.
+
+### 13.2 Decisión D22 — Sin proveedor, la CLABE se verifica por coincidencia de titular con el KYC
+Mientras no exista micro-depósito real, una CLABE queda verificada (`isVerified = 1`, `verificationMethod = 'holder_match'`) cuando cumple **todo** lo siguiente:
+1. Pasa la cadena D11 existente: dígito de control, banco ABM y no duplicada.
+2. El cliente ya tiene su identidad verificada (RFC-015).
+3. El titular que escribe el cliente coincide con el nombre de su identificación verificada: INE, pasaporte o licencia de conducir (§13.3).
+
+Lo que esto prueba es que el cliente declaró una cuenta **a su nombre**. No prueba que la CLABE exista ni que el cliente tenga acceso a ella. Ese hueco lo cubre D17, que ya está en la app (`SpeiFeeSheet`, `PaymentSheet`). Antes de cada SPEI, quien paga ve el titular esperado y la advertencia «Si aparece otro nombre, NO transfieras». Su propio banco le muestra el titular real de la CLABE destino. Si alguien registró una CLABE ajena con su propio nombre, el nombre no coincide en ese momento y no se transfiere.
+
+- **Sin custodia (D1):** no se mueve dinero, ni de GMO ni de clientes.
+- **Sin auto-confirmación de dinero (D5):** esto verifica un dato de registro, no un pago.
+
+### 13.3 Regla de coincidencia
+- Se normalizan ambos nombres:
+  - Mayúsculas, sin acentos ni diéresis. La Ñ se conserva.
+  - Sin puntuación y con espacios simples.
+  - Se quitan las partículas `DE`, `DEL`, `LA`, `LAS`, `LOS`, `Y`.
+- **Coincide** si los dos nombres tienen las mismas palabras, sin importar el orden. Así coinciden «GARCIA LOPEZ ANA» y «Ana García López».
+- **También coincide** si el titular trae todas las palabras del nombre KYC menos una, y el nombre KYC tiene 4 palabras o más. Así coincide «ANA GARCIA LOPEZ» con el KYC «ANA SOFIA GARCIA LOPEZ» (falta el segundo nombre). Un nombre KYC de 2 o 3 palabras debe coincidir completo, así que en «NOMBRE APELLIDO APELLIDO» nunca puede faltar un apellido.
+- Una palabra que no está en el nombre KYC nunca coincide.
+- Abreviatura aceptada: «MA.» = «MARIA». No se aceptan iniciales sueltas: no se puede saber si la letra es de un nombre o de un apellido.
+- Implementado en `smartloans_backend/modules/holderMatch.py`, con pruebas en `tests/test_bank_account_holder_match.py`.
+- **Al coincidir**, `holderName` se guarda con el nombre del KYC, no con lo que escribió el cliente. La contraparte ve el nombre legal en D17 y en el contrato.
+
+### 13.4 Si no coincide
+- La cuenta queda `PENDING_VERIFICATION` con `isVerified = 0`. No hay código, ni intentos, ni reenvío.
+- La app dice: «El titular de la cuenta debe ser la misma persona de {tu INE | tu pasaporte | tu licencia}. Escribe tu nombre completo, con tus dos apellidos, …». Nombra la identificación que el cliente subió (`document_type`) y, si no se conoce, dice «tu identificación». La respuesta **no** incluye el nombre de la identificación. La app ya lo tiene: lo sugiere en el campo Titular y lo muestra con «Usar este nombre».
+- Sin identidad verificada, el código es `kyc_required` y el mensaje pide terminar primero la verificación de identidad.
+- El cliente puede registrar otra CLABE. Soporte no puede forzar la verificación desde este flujo.
+- Cuentas empresariales o mancomunadas: fuera de alcance en este modo.
+
+### 13.5 Backend (`modules/bankAccounts.py`)
+1. Nueva variable de entorno `BANK_VERIFICATION_MODE` con tres valores:
+   - `mock_code`: comportamiento actual. Sólo DEV y QA.
+   - `holder_match`: este §13.
+   - `stp`: §1–12.
+2. Si no está definida, se usa `stp` cuando `is_mock()` es falso. Cuando es verdadero, se usa `mock_code` en DEV/QA y `holder_match` en producción (`appEnv`).
+3. **`mockVerificationCents` sólo se devuelve en `mock_code`.** Esto cubre los tres sitios actuales: `link`, la respuesta *replay* y `_annotate_verification`.
+4. En `holder_match`, `POST /bank-account/link` hace la comparación de §13.3 en el servidor. Si coincide, en la misma transacción marca la cuenta verificada por el camino de RFC-017 paso 2, que la promueve a `PRIMARY`.
+5. La respuesta lleva `verificationMode` y `verified`. Si no se verifica, lleva `code: "holder_mismatch" | "kyc_required"` y `message`.
+5b. En `holder_match`, `POST /bank-account/verify` (centavos) responde 409 `method_unavailable`. Ningún código llega al cliente, y adivinar los centavos (1 en 33 con 3 intentos) no debe abrir la puerta.
+6. **Cuentas pendientes heredadas:** el *replay* de `link` vuelve a evaluar la coincidencia. Basta con que el cliente vuelva a guardar su CLABE.
+7. Logs: sólo `clabe=****1234` y el resultado `match`/`mismatch`. Nunca los nombres (PII).
+8. No hace falta tabla ni columna nueva. `bankAccounts.verificationMethod` ya existe (`micro_deposit | provider_link | manual`) y se agrega el valor `holder_match`, cambio de documentación del SP. `verificationCents` queda sin uso en este modo.
+
+### 13.6 Frontend (`BankAccountLink.tsx`)
+- Si `verificationMethod === 'holder_match'`, desaparecen «Modo prueba», el campo de centavos, «Intentos restantes» y «Reenviar código».
+- Estados:
+  - **Coincide:** «Cuenta verificada: está a tu nombre.» y la tarjeta de cuenta principal.
+  - **No coincide:** el texto de §13.4, con el campo de titular para corregirlo o para registrar otra CLABE.
+- Antes de enviar, el campo Titular sugiere el nombre del KYC. El cliente puede editarlo, pero la verificación sólo pasa con §13.3.
+- Ayuda (`help/content`): la sección de cuenta bancaria explica que la cuenta debe estar a nombre del cliente.
+
+### 13.7 Salida del modo interino
+- Al poner las llaves STP en producción, el modo pasa a `stp` sin desplegar código.
+- Las cuentas `holder_match` siguen siendo válidas y los préstamos ya congelados (D19) no cambian. Las CLABEs nuevas usan micro-depósito.
+- Pedir micro-depósito a las cuentas `holder_match` existentes es una decisión aparte (§13.9).
+
+### 13.8 Rollout
+1. Backend con `BANK_VERIFICATION_MODE` y pruebas unitarias de §13.3: orden, acentos, partículas, segundo nombre faltante, apellido distinto y abreviaturas.
+2. QA con `BANK_VERIFICATION_MODE=holder_match`:
+   - CLABE a nombre propio: se verifica sin código.
+   - Nombre distinto: aparece el mensaje de §13.4.
+   - Préstamo de prueba: el snapshot D19 se crea y la advertencia D17 se muestra.
+3. PROD: confirmar que `mockVerificationCents` no aparece en ninguna respuesta de `/bank-account/*`.
+
+**Rollback:** `BANK_VERIFICATION_MODE=mock_code` regresa al comportamiento actual sin desplegar.
+
+### 13.9 Preguntas abiertas
+1. ¿Las cuentas verificadas por `holder_match` deben pasar por micro-depósito cuando llegue STP, o sólo las nuevas?
+2. ¿La regla de «un nombre de pila faltante» es suficiente, o se exige el nombre completo?
+3. ¿El monto máximo de un préstamo debe limitarse mientras rija este modo?

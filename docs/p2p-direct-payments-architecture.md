@@ -1,11 +1,11 @@
 # SmartLoans — Arquitectura P2P de Pagos Directos (SPEI sin custodia)
 
-> **Versión 1.7 · 2026-11-23 · ARQUITECTURA CONGELADA** — documento base del dominio.
+> **Versión 1.9 · 2026-12-12 · ARQUITECTURA CONGELADA** — documento base del dominio.
 > Cambios posteriores SOLO vía RFC (§16). Changelogs al final.
 >
 > Principio rector: **SmartLoans nunca recibe, guarda, transfiere ni custodia dinero.**
 > El dinero viaja SIEMPRE por SPEI directo entre prestamista y prestatario.
-> **Regla de oro operativa: el sistema JAMÁS confirma dinero automáticamente — confirma una persona o escala a soporte.**
+> **Regla de oro operativa: el sistema JAMÁS confirma dinero automáticamente — confirma una persona o escala a soporte.** La única excepción prevista, D23 (comisión propia de GMO), está en pausa: hoy no hay excepciones.
 
 ---
 
@@ -33,6 +33,9 @@
 | D18 | **CLABE inmutable**: jamás `UPDATE`. Nueva CLABE → `PENDING_VERIFICATION` → primaria solo sin préstamos activos → anterior `ARCHIVED` | El historial bancario es versionado, no editado |
 | D19 | **`bankAccountSnapshot` al nacer el préstamo**: el préstamo recuerda banco+CLABE del momento del contrato, no el perfil actual | El lender puede cambiar de banco; el contrato decía BBVA/CLABE X — coherencia histórica y probatoria |
 | D20 | **`LoanSettlement` (agregado futuro, documentado)**: encapsulará pagos, liquidaciones, descuentos, quitas, pagos extraordinarios, cierre, collections y recoveries | No se necesita hoy; se reserva el lugar en el dominio para que el ciclo completo (Funding→Payments→Disputes→ChargeOff→Collections→Recoveries→Settlement) tenga dueño cuando haya miles de préstamos |
+| D21 | **Micro-depósito con fondos propios de GMO** (RFC-018): la cuenta STP sólo dispersa centavos para verificar CLABEs; no recibe ni mueve dinero de clientes | Completa el eslabón de D11 sin tocar D1 |
+| D22 | **Interino sin proveedor** (RFC-018 §13): la CLABE se verifica por coincidencia del titular con el nombre del KYC; D17 cubre el resto en el momento del SPEI | Publicar sin exponer el código de prueba ni bloquear el riel SPEI |
+| D23 | **(EN PAUSA, 2026-12-10: no implementar)** **Excepción acotada a D5: la comisión de GMO puede confirmarse sola** con el aviso autenticado del proveedor que recibió el SPEI en una cuenta de GMO, si coinciden CLABE del prestamista, monto exacto y ordenante. Todo lo demás va a revisión humana | Es ingreso de GMO, no dinero de clientes. Fondeo, cuotas, liquidaciones, recargas y reembolsos conservan la confirmación humana; D1 no cambia |
 
 ---
 
@@ -409,7 +412,7 @@ class PaymentProvider(Protocol):
 | RFC-003 Payment Intents & Declarations | Pago del mes + evidencia + escalamiento | PRDs loanPayment, transferEvidence, paymentHistory |
 | RFC-004 Smart Score Events | Risk Engine como consumidor de eventos | módulo riskEngine |
 | RFC-005 STP Integration | `STPProvider` (validación only) | adapter |
-| RFC-006 Collections Engine | Mora, planes, LoanSettlement (D20) | fase posterior |
+| RFC-006 Collections Engine — fase 1: contacto (DIRECCIÓN APROBADA 2026-12-12; producción bloqueada hasta G1–G4) | Llamada y WhatsApp al acreditado con cuotas vencidas: solo producen propuestas para revisión humana, nunca cambian un pago. Límite diario atómico, opt-out inmediato, ciclo de vida Twilio. Planes, quitas y LoanSettlement (D20) quedan para un RFC posterior | PRDs collectionContact, collectionContactHold |
 | RFC-007 Legal Recovery | Pagaré → vía mercantil, expediente probatorio | fase posterior |
 | RFC-008 Open Finance Integration | Confirmación bancaria automática | adapter |
 | RFC-010 Laundry Wallet Top-ups | Recarga en efectivo, tarjeta (direct charge en la cuenta conectada de la lavandería) y SPEI a su CLABE con confirmación humana | PRD laundryWalletTopUp |
@@ -424,6 +427,12 @@ Los RFC-001 a 003 son el MVP del modelo sin custodia; sus PRDs van al posgmo-fac
 ---
 
 ## Changelog
+
+**v1.8 → v1.9 (RFC-006 fase 1, 2026-12-12):**
+1. **Contacto de cobranza** (`docs/rfcs/RFC-006-collections-contact.md`): agregados `CollectionContact` y `CollectionContactHold`, fuera de Payments. Un contacto solo produce propuestas (`PROMISE_TO_PAY`, `REQUEST_HUMAN`) que revisa una persona; nunca crea, confirma ni cambia un pago. Reafirma D1/D5. Dirección aprobada; producción sujeta a LEG-010, esquema vivo, revisión de seguridad y piloto interno.
+
+**v1.7 → v1.8 (D23, 2026-12-10):**
+1. **CLABE única por prestamista para la comisión de GMO** (borrador `smartLoans/docs/rfc-borrador-comision-clabe-unica.md`, número por asignar): D23 aprobada y puesta en pausa por el usuario el mismo día, mientras se define la detección de pagos entre particulares. Sin implementación.
 
 **v1.6 → v1.7 (RFC-020, 2026-11-23):**
 1. **Frecuencia de pago por préstamo** (`docs/rfcs/RFC-020-loan-payment-frequency.md`): el préstamo congela `paymentFrequency`, `numberOfPayments` y `paymentAnchorDate`. Los préstamos existentes siguen mensuales. El cobro con tarjeta excluye los no mensuales. Requisitos previos: ajuste del fin del plazo de RFC-019 y job de escalación de cuotas. Reafirma D1/D5.
