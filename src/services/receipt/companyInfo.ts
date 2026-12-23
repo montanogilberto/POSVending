@@ -3,7 +3,7 @@ import { STORAGE_KEY } from '../../contexts/UserContext';
 /** companies has only `name`: these three still belong to one company. */
 export const COMPANY_INFO = {
   rfc: 'XXX123456XXX',
-  address: 'Codorniz 1B Gavilan, Musaro, Nuevo Hermosillo, CP. 83296',
+  address: 'Codorniz esquina con Musaro 1B, Nuevo Hermosillo, CP. 83296',
   website: 'https://www.gmolavanderia.com'
 } as const;
 

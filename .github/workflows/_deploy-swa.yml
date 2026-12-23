@@ -85,6 +85,11 @@ jobs:
         if: steps.token.outputs.present == 'true'
         run: npm run build
 
+      # The deploy uploads only dist/, so the SWA config (SPA fallback) must be inside it.
+      - name: Add SWA config to build output
+        if: steps.token.outputs.present == 'true'
+        run: cp staticwebapp.config.json dist/
+
       - name: Deploy to Azure Static Web Apps
         if: steps.token.outputs.present == 'true'
         id: builddeploy
@@ -93,6 +98,9 @@ jobs:
           azure_static_web_apps_api_token: ${{ secrets[inputs.token_secret] }}
           repo_token: ${{ secrets.GITHUB_TOKEN }}
           action: "upload"
-          app_location: "/"
+          # Upload the dist/ built above. Without skip_app_build, Oryx rebuilds the repo,
+          # detects android/ as a Java app and fails looking for a Java SDK.
+          skip_app_build: true
+          app_location: "dist"
           api_location: ""
-          output_location: "dist"
+          output_location: ""
